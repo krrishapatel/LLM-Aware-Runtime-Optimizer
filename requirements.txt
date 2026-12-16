@@ -5,5 +5,6 @@
 # it reached. It also pulled in boto3, sagemaker, jupyter, sphinx, matplotlib and
 # seaborn, none of which any module imported.
 
-torch>=2.0.0
+# torch 2.16 removed torch.jit.trace, which packaging.py uses to save the model.
+torch>=2.0.0,<2.16
 transformers>=4.30.0
