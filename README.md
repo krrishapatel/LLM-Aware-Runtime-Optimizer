@@ -97,6 +97,27 @@ Two more measured results worth knowing, both covered by tests:
 Which is the general point: the size reduction depends on the model, and a
 number written into a README ahead of time is a guess.
 
+## Measured decode latency (ONNX Runtime int8)
+
+`distilgpt2`, greedy decode of 64 tokens with a KV cache, batch 1, Apple M4 CPU,
+4 threads, 60 timed runs after 5 warmups. torch 2.6.0, onnxruntime 1.32.0.
+Script and raw numbers: [`benchmarks/`](benchmarks/).
+
+| Runtime | Median ms/token | vs PyTorch | Perplexity |
+|---|---|---|---|
+| PyTorch fp32 | 11.06 | baseline | 93.7 |
+| ONNX Runtime fp32 (all graph opts) | 11.43 | not significant (p = 0.47) | 93.7 |
+| ONNX Runtime int8 (dynamic) | **4.07** | **63% lower** (95% CI 60-66%, p < 1e-20) | 118.9 |
+
+The ONNX file goes from 482 MB to 121 MB. The cost is quality: int8 matched
+PyTorch's greedy tokens 80% of the time, and perplexity on the test paragraph
+rose about 27%. Graph optimizations alone bought nothing on this model.
+
+So int8 is a real speed win for this small decoder on this CPU, paid for in
+accuracy, which is the opposite of the encoder result above. On `gpt2` in a
+first, noisier run, int8 was slower and its output broke down, so measure each
+model before trusting the trade.
+
 ## Tests
 
 ```bash
