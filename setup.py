@@ -16,7 +16,7 @@ ROOT = Path(__file__).parent
 # The runtime dependencies, kept here as the single source of truth so
 # `pip install -e .` and `pip install -r requirements.txt` cannot drift apart.
 INSTALL_REQUIRES = [
-    "torch>=2.0.0",
+    "torch>=2.0.0,<2.16",
     "transformers>=4.30.0",
 ]
 
