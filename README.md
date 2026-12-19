@@ -109,6 +109,8 @@ Script and raw numbers: [`benchmarks/`](benchmarks/).
 | ONNX Runtime fp32 (all graph opts) | 11.43 | not significant (p = 0.47) | 93.7 |
 | ONNX Runtime int8 (dynamic) | **4.07** | **63% lower** (95% CI 60-66%, p < 1e-20) | 118.9 |
 
+![Median ms per token and perplexity by runtime](docs/runtimes.png)
+
 The ONNX file goes from 482 MB to 121 MB. The cost is quality: int8 matched
 PyTorch's greedy tokens 80% of the time, and perplexity on the test paragraph
 rose about 27%. Graph optimizations alone bought nothing on this model.
