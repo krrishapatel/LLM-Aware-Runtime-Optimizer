@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """Command line interface.
 
-Every subcommand does what it says. The old CLI had `deploy` and `benchmark`
-subcommands whose bodies printed "not implemented in this version", and an
-`info` command whose environment check was `if validate_environment():` against
-a function that always returned a non-empty dict.
+Subcommands: `info`, `analyze` and `optimize`.
 """
 
 import argparse

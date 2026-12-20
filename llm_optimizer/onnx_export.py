@@ -3,10 +3,7 @@
 `onnx` and `onnxruntime` are imported inside the functions, so the rest of the
 package works without them installed.
 
-What this does not do: rewrite the graph itself. The file this replaces had six
-methods named after ONNX passes (constant folding, dead code elimination,
-operator fusion) whose entire body was `return onnx_model` under a comment
-saying it would be implemented later. The real graph rewriting lives in
+What this does not do: rewrite the graph itself. The graph rewriting lives in
 onnxruntime, so `optimize_with_onnxruntime` hands the job to it and reports the
 node counts before and after, which is a number you can check.
 """
@@ -37,11 +34,8 @@ def export(
 ) -> str:
     """Export a model to ONNX at `output_path`.
 
-    The caller supplies `example_inputs`. The old code guessed them from the
-    config, built `torch.randint(0, 1000, ...)` token ids for every model, and
-    hardcoded input_names of ['input_ids', 'attention_mask'], so exporting
-    anything that was not a two-input language model produced a file whose
-    inputs were mislabelled.
+    The caller supplies `example_inputs` and can name the inputs, so models that
+    do not take token ids export with the right labels.
     """
     try:
         import onnx  # noqa: F401

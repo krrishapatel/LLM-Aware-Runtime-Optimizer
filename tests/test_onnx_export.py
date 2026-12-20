@@ -24,10 +24,8 @@ class TestExport:
         assert stats["initializers"] > 0
 
     def test_the_caller_names_the_inputs(self, mlp, tmp_path):
-        # The old code hardcoded input_names=['input_ids', 'attention_mask'] for
-        # every model and built token ids with torch.randint regardless of what
-        # the model took, so anything that was not a two-input language model
-        # came out with mislabelled inputs.
+        # Not every model takes input_ids and attention_mask, so the names come
+        # from the caller.
         path = onnx_export.export(
             mlp,
             torch.randn(1, 32),

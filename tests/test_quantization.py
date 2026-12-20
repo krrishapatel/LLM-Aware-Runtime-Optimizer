@@ -9,10 +9,6 @@ from llm_optimizer.quantization import QuantizationPipeline, default_qengine
 
 class TestConstruction:
     def test_the_pipeline_can_be_built(self):
-        # The version this replaces raised AttributeError here, because
-        # _get_quantization_config referenced torch.qint16 and built the whole
-        # config dict eagerly. torch has qint8, quint8 and qint32, no qint16, so
-        # no instance of the class could ever be created.
         pipeline = QuantizationPipeline("dynamic")
         assert pipeline.quantization_type == "dynamic"
 
@@ -26,8 +22,7 @@ class TestConstruction:
             QuantizationPipeline("static")
 
     def test_the_engine_comes_from_what_torch_supports(self):
-        # The old code hardcoded 'fbgemm', which is x86 only, so every static
-        # path failed on Apple Silicon where the engine is qnnpack.
+        # fbgemm is x86 only; Apple Silicon needs qnnpack.
         assert default_qengine() in torch.backends.quantized.supported_engines
 
 
@@ -105,8 +100,7 @@ class TestFp16:
 
 class TestStatic:
     def test_a_model_without_stubs_is_refused(self, mlp):
-        # Better than the old path, which called torch.quantization.convert on a
-        # model that was never prepared and returned it unchanged.
+        # Converting a model that was never prepared returns it unchanged.
         pipeline = QuantizationPipeline("static", calibration_data=[torch.randn(2, 32)])
 
         with pytest.raises(ValueError, match="QuantStub"):

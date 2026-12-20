@@ -1,8 +1,6 @@
 """Static analysis of a PyTorch model: what is in it, and what can be quantized.
 
-This replaces an earlier `mlir.py` that was named after MLIR but never invoked
-it. Nothing here compiles anything. It walks `named_modules()` and counts, which
-is all the original code did too.
+Nothing here compiles anything. It walks `named_modules()` and counts.
 """
 
 import io

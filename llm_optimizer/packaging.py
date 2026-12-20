@@ -4,13 +4,6 @@ This writes files. It does not talk to AWS: there is no boto3 import here and no
 API call anywhere in the package. Uploading the archive and creating the
 endpoint is left to the AWS CLI or the SageMaker SDK, and `next_steps()` prints
 the commands.
-
-The module this replaces was called an "AWS SageMaker Integration" and had
-methods named deploy, _upload_model_to_s3, _create_endpoint,
-_configure_auto_scaling and delete_endpoint. Each one logged a success message
-under a comment reading "For now, we'll simulate it". Nothing reached AWS, so
-`deploy()` returned an endpoint name for an endpoint that did not exist and
-`get_endpoint_status()` reported it as live.
 """
 
 import json
@@ -27,8 +20,7 @@ logger = logging.getLogger(__name__)
 
 # On-demand SageMaker hosting prices, us-east-1, taken from the AWS pricing page
 # on 2026-08-17. Hardcoded, so treat them as stale and check the current page.
-# The old table silently fell back to the g4dn.xlarge price for any unrecognized
-# instance type, which quoted the wrong number with no warning.
+# An instance type that is not listed raises instead of guessing a price.
 INSTANCE_HOURLY_USD = {
     "ml.m5.large": 0.115,
     "ml.m5.xlarge": 0.230,

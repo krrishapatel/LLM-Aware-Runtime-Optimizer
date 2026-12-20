@@ -13,11 +13,7 @@ from llm_optimizer.packaging import SageMakerPackageBuilder
 
 class TestNoAwsCalls:
     def test_the_module_does_not_import_boto3(self):
-        # The point of the rewrite. The old module was described as an "AWS
-        # SageMaker Integration" and had deploy, _upload_model_to_s3,
-        # _create_endpoint and delete_endpoint methods, none of which imported
-        # boto3 or reached AWS. Each logged a success message under a comment
-        # reading "For now, we'll simulate it".
+        # The builder only writes local files.
         source = Path(packaging.__file__).read_text()
 
         assert "import boto3" not in source
@@ -25,7 +21,7 @@ class TestNoAwsCalls:
         assert "sagemaker.Session" not in source
 
     def test_there_is_no_deploy_method(self):
-        # A method named deploy that does not deploy is worse than no method.
+        # Deploying is left to the AWS CLI commands from next_steps().
         assert not hasattr(SageMakerPackageBuilder, "deploy")
         assert not hasattr(SageMakerPackageBuilder, "delete_endpoint")
         assert not hasattr(SageMakerPackageBuilder, "get_endpoint_status")
@@ -61,9 +57,7 @@ class TestBuild:
         assert (package / "model" / "config.json").exists()
 
     def test_the_saved_model_is_a_real_model(self, tmp_path, mlp):
-        # Not a placeholder. The old builder wrote a file called
-        # model.placeholder containing the text "This is a placeholder for the
-        # actual model file".
+        # Load it back and compare outputs with the original.
         builder = SageMakerPackageBuilder()
         package = builder.build(mlp, torch.randn(1, 32), str(tmp_path / "pkg"))
 
@@ -80,9 +74,6 @@ class TestBuild:
         assert not list(package.glob("**/*.placeholder"))
 
     def test_the_config_records_what_was_actually_packaged(self, tmp_path, mlp):
-        # The old config.json hardcoded {"framework": "tensorrt",
-        # "target_device": "cuda", "optimization_level": "aggressive"} for every
-        # model, whatever had been built.
         package = SageMakerPackageBuilder().build(
             mlp, torch.randn(1, 32), str(tmp_path / "pkg")
         )
@@ -126,9 +117,6 @@ class TestBuild:
 class TestGeneratedInferenceScript:
     def test_the_handlers_round_trip_a_request(self, tmp_path, mlp):
         # Runs the generated script rather than only checking it was written.
-        # The old generator emitted a predict_fn whose body was
-        # `outputs = torch.randn(1, len(inputs[0]), 50257)`, so a deployed
-        # endpoint would have served random tokens.
         import importlib.util
 
         package = SageMakerPackageBuilder().build(
@@ -194,9 +182,7 @@ class TestCostEstimate:
         assert estimate["monthly_usd_min"] == pytest.approx(0.736 * 730, abs=0.01)
 
     def test_an_unknown_instance_type_raises(self):
-        # The old table returned the g4dn.xlarge price for anything it did not
-        # recognize, so an unsupported instance type was quoted a confident and
-        # wrong number.
+        # Raise instead of guessing a price.
         builder = SageMakerPackageBuilder(instance_type="ml.p5.48xlarge")
 
         with pytest.raises(KeyError, match="No price recorded"):

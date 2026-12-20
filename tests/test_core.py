@@ -26,8 +26,7 @@ class TestConstruction:
 
     def test_importing_the_package_does_not_configure_logging(self, mlp):
         # A library that calls basicConfig on import takes over the logging setup
-        # of whatever imported it. The old core.py called setup_logging() from
-        # __init__ every time.
+        # of whatever imported it.
         import logging
 
         before = list(logging.getLogger().handlers)
@@ -38,9 +37,6 @@ class TestConstruction:
 
 class TestPipeline:
     def test_optimize_returns_a_different_model(self, mlp):
-        # The old optimize() body was `self.optimized_model = self.model`, so
-        # this was the same object and the size before and after were equal by
-        # construction.
         optimizer = LLMOptimizer(model=mlp)
         result = optimizer.optimize()
 
@@ -115,9 +111,8 @@ class TestReportAndSave:
             LLMOptimizer(model=mlp).save(str(tmp_path / "out"))
 
     def test_save_writes_the_weights_and_not_only_the_metrics(self, mlp, tmp_path):
-        # The old save_pretrained path was guarded by hasattr, and a quantized
-        # module does not have that method, so the check failed silently and the
-        # directory came out holding a metrics file and no model.
+        # A quantized module has no save_pretrained, so save() writes the state
+        # dict itself.
         optimizer = LLMOptimizer(model=mlp)
         optimizer.optimize()
 

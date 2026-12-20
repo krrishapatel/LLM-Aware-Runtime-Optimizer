@@ -1,4 +1,4 @@
-"""The CLI surface. No subcommand is a placeholder."""
+"""The CLI surface."""
 
 import pytest
 
@@ -30,8 +30,7 @@ class TestParser:
             parser.parse_args(["optimize", "gpt2", "--quantization", "static"])
 
     def test_logging_defaults_to_quiet(self):
-        # The old default was INFO, so every run buried its own output under
-        # progress logs from the library.
+        # INFO would bury the command's output under progress logs.
         args = cli.create_argument_parser().parse_args(["info"])
         assert args.log_level == "WARNING"
 
@@ -46,9 +45,7 @@ class TestInfo:
         assert "torch_version" in output
 
     def test_a_broken_environment_exits_nonzero(self, capsys, monkeypatch):
-        # The check that used to be `if validate_environment():` against a
-        # function returning a non-empty dict, so it printed "Environment is
-        # ready" unconditionally and always exited 0.
+        # Scripts rely on the exit code.
         monkeypatch.setattr(
             cli,
             "validate_environment",
@@ -95,8 +92,7 @@ class TestErrorHandling:
         assert "error: load_model needs transformers" in capsys.readouterr().err
 
     def test_an_unexpected_error_is_not_swallowed(self, monkeypatch):
-        # The old CLI caught bare Exception and printed one line, so a real bug
-        # in the pipeline lost its traceback.
+        # A real bug in the pipeline must keep its traceback.
         def raise_bug(_args):
             raise RuntimeError("a genuine bug")
 

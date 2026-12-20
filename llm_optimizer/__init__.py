@@ -1,10 +1,6 @@
 """Quantize a PyTorch transformer, then measure whether it got faster.
 
-Imports are plain and unguarded. The previous version wrapped each one in
-try/except ImportError and set a MODULE_AVAILABLE flag, which hid two real
-faults: `deployment` exported SageMakerDeployer while __init__ asked for
-DeploymentManager, and `quantization` raised AttributeError on torch.qint16.
-Both showed up as a flag quietly set to False.
+Imports are plain and unguarded, so a broken module fails loudly on import.
 
 `onnx_export` is not imported here, because onnx is an optional dependency.
 Import it directly when you need it.

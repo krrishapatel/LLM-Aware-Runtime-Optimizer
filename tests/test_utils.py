@@ -1,4 +1,4 @@
-"""Environment reporting, and the check that used to always pass."""
+"""Environment reporting and the readiness check."""
 
 from llm_optimizer.utils import (
     OptimizationConfig,
@@ -9,9 +9,7 @@ from llm_optimizer.utils import (
 
 class TestValidateEnvironment:
     def test_the_result_carries_an_explicit_ready_flag(self):
-        # The whole point. The old function returned a dict that was always
-        # non-empty, and the CLI tested it with `if validate_environment():`, so
-        # "Environment is ready" printed no matter what was wrong.
+        # The dict is never empty, so callers need a real boolean to test.
         result = validate_environment()
 
         assert isinstance(result["ready"], bool)
@@ -69,8 +67,7 @@ class TestValidateEnvironment:
 
 class TestSystemInfo:
     def test_it_works_without_psutil(self, monkeypatch):
-        # psutil used to be a module-level import, so a machine without it could
-        # not import any part of the package.
+        # psutil is optional.
         import builtins
 
         real_import = builtins.__import__

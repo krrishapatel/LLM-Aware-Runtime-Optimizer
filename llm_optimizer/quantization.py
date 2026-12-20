@@ -1,9 +1,6 @@
 """Quantization built on torch.ao.quantization.
 
-The int8 conversion here is real PyTorch quantization, and `quantize` reports the
-size it measured rather than the size it was asked for. The version this replaces
-could not run at all: it referenced `torch.qint16`, which does not exist, so
-constructing the pipeline raised AttributeError before any model was touched.
+`quantize` reports the size it measured, not the size it was asked for.
 """
 
 import logging
@@ -83,9 +80,7 @@ class QuantizationPipeline:
     def quantize(self, model: nn.Module) -> Tuple[nn.Module, Dict[str, Any]]:
         """Quantize the model and return it with a measured report.
 
-        Returns a tuple, because the size reduction is the point and hiding it
-        behind a separate accessor is how the old code got away with logging a
-        target it never hit.
+        Returns a tuple, so the measured size reduction always comes with the model.
         """
         before = analyze(model)
 

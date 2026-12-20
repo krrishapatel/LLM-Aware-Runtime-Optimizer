@@ -1,10 +1,4 @@
-"""The LLMOptimizer entry point: load, analyze, quantize, measure.
-
-The version this replaces had an `optimize()` whose body was
-`self.optimized_model = self.model`. It recorded a size before and after that
-were the same number by construction, logged "Optimization completed
-successfully", and returned the untouched model.
-"""
+"""The LLMOptimizer entry point: load, analyze, quantize, measure."""
 
 import json
 import logging
@@ -40,9 +34,8 @@ class LLMOptimizer:
         if model_name is None and model is None:
             raise ValueError("Pass either model_name or model.")
         if quantization == "dynamic" and target_device != "cpu":
-            # torch's int8 dynamic quantized kernels are CPU only. Running this
-            # on cuda used to fail deep inside the forward pass, after the whole
-            # pipeline had reported success.
+            # torch's int8 dynamic quantized kernels are CPU only. Refuse
+            # cuda here instead of failing later inside the forward pass.
             raise ValueError(
                 "Dynamic int8 quantization runs on CPU only. Use "
                 "target_device='cpu', or quantization='fp16' for CUDA."
@@ -161,8 +154,7 @@ class LLMOptimizer:
 
         Saves `state_dict()` rather than calling `save_pretrained`, because a
         quantized module is no longer a PreTrainedModel and does not have that
-        method. The old code checked with hasattr and skipped the save when it
-        was missing, so it wrote a metrics file and no model.
+        method.
         """
         if self.optimized_model is None:
             raise ValueError("Nothing to save. Call optimize() first.")

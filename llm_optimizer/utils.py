@@ -46,8 +46,7 @@ def setup_logging(
 def _memory_info() -> Dict[str, Optional[int]]:
     """Total and available memory, or None if psutil is not installed.
 
-    psutil used to be a module-level import, which made every part of the
-    package fail to import on a machine without it.
+    psutil is optional, so it is imported here and not at module level.
     """
     try:
         import psutil
@@ -84,9 +83,8 @@ def get_system_info() -> Dict[str, Any]:
 def validate_environment() -> Dict[str, Any]:
     """Check the environment and return a result with a `ready` boolean.
 
-    Returns `ready` explicitly. The old version returned a dict that was always
-    non-empty and the CLI tested it with `if validate_environment():`, so the
-    check printed "Environment is ready" no matter what it found.
+    Check `ready`, not the dict itself: the dict is never empty, so it is always
+    truthy.
     """
     info = get_system_info()
     problems = []

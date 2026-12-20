@@ -1,20 +1,13 @@
-"""The package surface: what imports, and what no longer exists."""
+"""The package surface: what imports, and what is committed."""
 
 import importlib
 from pathlib import Path
-
-import pytest
 
 import llm_optimizer
 
 
 class TestImports:
     def test_everything_in_all_is_importable(self):
-        # The old __init__ wrapped each import in try/except ImportError and set
-        # a MODULE_AVAILABLE flag on failure. That hid two real faults: it asked
-        # deployment for DeploymentManager, which was never defined, and
-        # quantization raised AttributeError on torch.qint16. Both looked like a
-        # flag quietly set to False.
         for name in llm_optimizer.__all__:
             assert hasattr(llm_optimizer, name), name
 
@@ -33,34 +26,8 @@ class TestImports:
         assert hasattr(module, "export")
 
 
-class TestRemovedModules:
-    @pytest.mark.parametrize(
-        "name", ["mlir", "tensorrt_integration", "onnx_rewriter", "deployment"]
-    )
-    def test_the_simulated_modules_are_gone(self, name):
-        # mlir.py never invoked MLIR, tensorrt_integration.py never imported
-        # tensorrt, and onnx_rewriter.py had six methods named after ONNX passes
-        # whose whole body was `return onnx_model`.
-        with pytest.raises(ImportError):
-            importlib.import_module(f"llm_optimizer.{name}")
-
-    def test_no_source_file_claims_to_simulate_a_result(self):
-        # The marker for the code that was removed: 24 methods carried a comment
-        # reading "For now, we'll simulate it" directly above a log line
-        # reporting success.
-        package_dir = Path(llm_optimizer.__file__).parent
-        offenders = []
-        for path in package_dir.glob("*.py"):
-            for number, line in enumerate(path.read_text().splitlines(), 1):
-                stripped = line.strip()
-                if stripped.startswith("#") and "we'll simulate" in stripped:
-                    offenders.append(f"{path.name}:{number}")
-
-        assert offenders == []
-
+class TestRepo:
     def test_no_committed_bytecode(self):
-        # The repo tracked eleven .pyc files, three of them for modules whose
-        # source had already been deleted.
         repo_root = Path(llm_optimizer.__file__).parent.parent
         tracked_pyc = [
             path

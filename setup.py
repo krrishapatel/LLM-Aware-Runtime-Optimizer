@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Setup script.
-
-The previous version could not install. It read requirements from
-`requirements_minimal.txt`, which does not exist, and used
-`find_packages(where="src")` with `package_dir={"": "src"}` in a repo that has no
-src/ directory, so it found no packages.
-"""
+"""Setup script."""
 
 from pathlib import Path
 
