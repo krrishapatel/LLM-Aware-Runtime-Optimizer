@@ -11,6 +11,9 @@ Each runtime gets 5 warmup runs and N timed runs (default 40, `RUNS=60` used for
 ```bash
 pip install torch==2.6.0 transformers==4.48.3 "optimum[onnxruntime]" onnxscript scipy
 RUNS=60 python benchmarks/decode_latency.py distilgpt2
+RUNS=60 python benchmarks/decode_latency.py EleutherAI/pythia-70m
 ```
 
-Results are written to `benchmarks/results/`. `decode_gpt2_noisy_first_run.json` is kept for honesty: it was measured while the machine was busy and shows int8 breaking gpt2's output (5% token agreement), so it is not a result to quote.
+Any causal LM that optimum can export with a KV cache should work. The script reads layer and head counts from the generic config fields, so GPT-2 and GPT-NeoX models both run. `distilgpt2` (82M parameters) and `EleutherAI/pythia-70m` (70M) are the two committed results.
+
+Results are written to `benchmarks/results/`. `decode_gpt2_noisy_first_run.json` is kept for honesty: it was measured while the machine was busy and shows int8 breaking gpt2's output (5% token agreement), so it is not a result to quote. `decode_EleutherAI_pythia-70m.json` was measured while other jobs were running (load average around 18 on 10 cores), which shows in its wider spread.

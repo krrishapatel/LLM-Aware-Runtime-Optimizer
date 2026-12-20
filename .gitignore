@@ -8,3 +8,4 @@ dist/
 .pytest_cache/
 .venv/
 deployment_package/
+benchmarks/artifacts/

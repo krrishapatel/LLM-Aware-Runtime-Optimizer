@@ -126,8 +126,10 @@ def main(name):
     ids = ids_t.numpy().astype(np.int64)
     pt = AutoModelForCausalLM.from_pretrained(name).eval()
     cfg = pt.config
-    L, H = cfg.n_layer, cfg.n_head
-    D = cfg.n_embd // H
+    # The generic config names, so GPT-2 (n_layer/n_head) and GPT-NeoX style
+    # models (num_hidden_layers/num_attention_heads) both work.
+    L, H = cfg.num_hidden_layers, cfg.num_attention_heads
+    D = cfg.hidden_size // H
 
     s32, s8 = ort_session(os.path.join(d32, "model.onnx")), ort_session(q)
     res = {"model": name, "new_tokens": NEW, "runs": RUNS, "threads": THREADS, "cpu": "Apple M4",
