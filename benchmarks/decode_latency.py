@@ -1,11 +1,13 @@
 """Per-token decode latency and quality: PyTorch fp32 vs ONNX Runtime fp32 (ORT_ENABLE_ALL) vs ONNX Runtime dynamic int8.
-PyTorch fp32 eager vs ONNX Runtime fp32 (ORT_ENABLE_ALL) vs ONNX Runtime dynamic int8. CPU, batch 1."""
-import os, sys, time, json, statistics, shutil
+CPU, batch 1.
+
+    python benchmarks/decode_latency.py distilgpt2 --quant int8 --runs 60
+
+The heavy imports (onnxruntime, transformers, scipy) live inside the functions
+that use them, so the argument parsing can be tested without them installed.
+"""
+import argparse, os, sys, time, json, statistics, shutil
 import numpy as np, torch
-from scipy.stats import mannwhitneyu
-from transformers import AutoTokenizer, AutoModelForCausalLM
-import onnxruntime as ort
-from onnxruntime.quantization import quantize_dynamic, QuantType
 
 THREADS = 4
 torch.set_num_threads(THREADS)
@@ -16,8 +18,30 @@ NEW = int(os.environ.get("NEW_TOKENS", "64"))
 RUNS = int(os.environ.get("RUNS", "40"))
 WARM = 5
 
+# --quant choice -> onnxruntime QuantType name for the weights. int8 is the
+# default and keeps the original output file names, so earlier results line up.
+QUANT_TYPES = {"int8": "QInt8", "uint8": "QUInt8"}
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(description="Per-token decode latency, PyTorch vs ONNX Runtime fp32 vs quantized.")
+    p.add_argument("models", nargs="+", help="HuggingFace causal LM names, e.g. distilgpt2")
+    p.add_argument("--quant", choices=sorted(QUANT_TYPES), default="int8",
+                   help="weight type for onnxruntime dynamic quantization (default: int8)")
+    p.add_argument("--runs", type=int, default=RUNS, help="timed runs per runtime (default: $RUNS or 40)")
+    args = p.parse_args(argv)
+    if args.runs < 1:
+        p.error("--runs must be at least 1")
+    return args
+
+
+def result_name(model, quant):
+    tag = model.replace("/", "_")
+    return f"decode_{tag}.json" if quant == "int8" else f"decode_{tag}_{quant}.json"
+
 
 def ort_session(path):
+    import onnxruntime as ort
     so = ort.SessionOptions()
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     so.intra_op_num_threads = THREADS
@@ -111,15 +135,20 @@ def boot_ci(a, b, n=4000):
     return [float(np.percentile(r, 2.5)), float(np.percentile(r, 97.5))]
 
 
-def main(name):
+def main(name, quant="int8"):
+    import onnxruntime as ort
+    from onnxruntime.quantization import quantize_dynamic, QuantType
+    from scipy.stats import mannwhitneyu
+    from transformers import AutoTokenizer, AutoModelForCausalLM
+
     tag = name.replace("/", "_")
     d32 = os.path.join(HERE, tag + "_onnx_fp32")
     if not os.path.exists(os.path.join(d32, "model.onnx")):
         from optimum.exporters.onnx import main_export
         main_export(name, output=d32, task="text-generation-with-past", opset=14)
-    q = os.path.join(HERE, tag + "_int8.onnx")
+    q = os.path.join(HERE, f"{tag}_{quant}.onnx")
     if not os.path.exists(q):
-        quantize_dynamic(os.path.join(d32, "model.onnx"), q, weight_type=QuantType.QInt8)
+        quantize_dynamic(os.path.join(d32, "model.onnx"), q, weight_type=getattr(QuantType, QUANT_TYPES[quant]))
 
     tok = AutoTokenizer.from_pretrained(name)
     ids_t = tok(PROMPT, return_tensors="pt").input_ids
@@ -132,12 +161,13 @@ def main(name):
     D = cfg.hidden_size // H
 
     s32, s8 = ort_session(os.path.join(d32, "model.onnx")), ort_session(q)
-    res = {"model": name, "new_tokens": NEW, "runs": RUNS, "threads": THREADS, "cpu": "Apple M4",
+    res = {"model": name, "new_tokens": NEW, "runs": RUNS, "threads": THREADS, "cpu": "Apple M4", "quant": quant,
            "torch": torch.__version__, "onnxruntime": ort.__version__}
     r_pt, t_pt = repeat(lambda: decode_pt(pt, ids_t))
     r_32, t_32 = repeat(lambda: decode_ort(s32, ids, L, H, D))
     r_8, t_8 = repeat(lambda: decode_ort(s8, ids, L, H, D))
-    data = {"pytorch_fp32": r_pt, "ort_fp32": r_32, "ort_int8": r_8}
+    qk = f"ort_{quant}"
+    data = {"pytorch_fp32": r_pt, "ort_fp32": r_32, qk: r_8}
     summ = {}
     for k, xs in data.items():
         summ[k] = {"median_ms_per_token": round(statistics.median(xs), 3),
@@ -146,21 +176,23 @@ def main(name):
             summ[k]["latency_reduction_vs_pytorch_pct"] = round(100 * (1 - statistics.median(xs) / statistics.median(r_pt)), 1)
             summ[k]["ratio_95ci"] = [round(x, 3) for x in boot_ci(xs, r_pt)]
             summ[k]["mannwhitney_p"] = float(mannwhitneyu(xs, r_pt).pvalue)
-    summ["ort_int8_vs_ort_fp32_reduction_pct"] = round(100 * (1 - statistics.median(r_8) / statistics.median(r_32)), 1)
+    summ[f"{qk}_vs_ort_fp32_reduction_pct"] = round(100 * (1 - statistics.median(r_8) / statistics.median(r_32)), 1)
     res["summary"] = summ
     res["tokens_match_fp32_vs_pt"] = t_32 == t_pt
-    res["int8_token_agreement"] = round(sum(a == b for a, b in zip(t_8, t_pt)) / NEW, 3)
+    res[f"{quant}_token_agreement"] = round(sum(a == b for a, b in zip(t_8, t_pt)) / NEW, 3)
     res["size_mb"] = {"onnx_fp32": round(os.path.getsize(os.path.join(d32, "model.onnx")) / 1e6, 1),
-                      "onnx_int8": round(os.path.getsize(q) / 1e6, 1)}
+                      f"onnx_{quant}": round(os.path.getsize(q) / 1e6, 1)}
     tid = tok(TEXT, return_tensors="pt").input_ids
     res["perplexity"] = {"pytorch_fp32": round(ppl_pt(pt, tid), 2),
                          "ort_fp32": round(ppl_ort(s32, tid.numpy().astype(np.int64), L, H, D), 2),
-                         "ort_int8": round(ppl_ort(s8, tid.numpy().astype(np.int64), L, H, D), 2)}
+                         qk: round(ppl_ort(s8, tid.numpy().astype(np.int64), L, H, D), 2)}
     res["raw"] = data
-    json.dump(res, open(os.path.join(os.path.dirname(HERE), "results", f"decode_{tag}.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(os.path.dirname(HERE), "results", result_name(name, quant)), "w"), indent=1)
     print(json.dumps({k: v for k, v in res.items() if k != "raw"}, indent=1))
 
 
 if __name__ == "__main__":
-    for n in sys.argv[1:]:
-        main(n)
+    args = parse_args()
+    RUNS = args.runs
+    for n in args.models:
+        main(n, args.quant)
